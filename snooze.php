@@ -427,23 +427,16 @@ class snooze extends rcube_plugin
         // For each uid, create a copy of the message, adding (or removing) the snooze header
         foreach ($uids as $uid) 
         {
-            // Write the body to the file and the headers to a variable
-            $path   = rcube_utils::temp_filename('bounce');
-            if ($fp = fopen($path, 'w')) 
-            {
                 // Get message body and headers
                 stream_filter_register('bounce_source', 'rcmail_bounce_stream_filter');
-                stream_filter_append($fp, 'bounce_source');
                 $storage->set_folder($from_mbox);
-                $storage->get_raw_body($uid, $fp);
-                fclose($fp);
 
                 // Get message flags
                 $headers = $storage->get_message_headers($uid);
                 $flags = array_keys($headers->flags);
 
                 // Parse old snooze header
-                $old_snooze = self::parse_snooze_header($headers->others['x-snoozed']);
+                $old_snooze = array('from' => 'INBOX'); // FIXME read this from config
 
                 // If unsnoozing, return to the folder it came from
                 if (!$to_mbox && $old_snooze)
@@ -481,22 +474,11 @@ class snooze extends rcube_plugin
                 // If headers have changed, re-write the message
                 if ($headers_str != rcmail_bounce_stream_filter::$headers)
                 {
-                    // We could save the message directly to the new folder, but by saving in place
-                    // it checks we have read/write access to the source folder before trying to move
-                    // the message.  This saves accidentally creating two copies of a message in the case
-                    // where we create a copy in the target folder and then can't delete the original.
+                    $ok = $this->snooze_message_request(); // FIXME arguments missing
 
-                    // Replace the original message with modified message
-                    $new_uid = $storage->save_message($from_mbox, $path, $headers_str, true, $flags, $headers->internaldate);
-                    if (!$new_uid)
+                    if (!$ok)
                         return false;
-                    $storage->delete_message($uid, $from_mbox);
-
-                    $uid = $new_uid;
                 }
-
-                // Remove temp file
-                @unlink($path);
 
                 // Update affected folder map
                 $folders[$to_mbox] = true;
@@ -508,12 +490,14 @@ class snooze extends rcube_plugin
                     if (!$storage->move_message($new_uid, $to_mbox, $from_mbox))
                         return false;
                 }
-            }
-            else
-                return false;
         }
 
         return true;
+    }
+
+    // Register snooze time with snooze-server
+    private function snooze_message_request($messageID, $wakeTime) {
+        // TODO
     }
 
     // Helper to parse the snooze header
