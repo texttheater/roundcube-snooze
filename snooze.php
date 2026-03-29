@@ -427,69 +427,69 @@ class snooze extends rcube_plugin
         // For each uid, create a copy of the message, adding (or removing) the snooze header
         foreach ($uids as $uid) 
         {
-                // Get message body and headers
-                stream_filter_register('bounce_source', 'rcmail_bounce_stream_filter');
-                $storage->set_folder($from_mbox);
+            // Get message body and headers
+            stream_filter_register('bounce_source', 'rcmail_bounce_stream_filter');
+            $storage->set_folder($from_mbox);
 
-                // Get message flags
-                $headers = $storage->get_message_headers($uid);
-                $flags = array_keys($headers->flags);
+            // Get message flags
+            $headers = $storage->get_message_headers($uid);
+            $flags = array_keys($headers->flags);
 
-                // Parse old snooze header
-                $old_snooze = array('from' => 'INBOX'); // FIXME read this from config
+            // Parse old snooze header
+            $old_snooze = array('from' => 'INBOX'); // FIXME read this from config
 
-                // If unsnoozing, return to the folder it came from
-                if (!$to_mbox && $old_snooze)
-                    $to_mbox = $old_snooze['from'];
-                if (!$to_mbox)
-                    $to_mbox = "INBOX";
+            // If unsnoozing, return to the folder it came from
+            if (!$to_mbox && $old_snooze)
+                $to_mbox = $old_snooze['from'];
+            if (!$to_mbox)
+                $to_mbox = "INBOX";
 
-                // Work out where the message should be woken to.
-                // If this message is already in the snoozed folder, then get the original
-                // location from the existing snooze header
-                if ($from_mbox == $this->snooze_folder)
-                {
-                    if ($old_snooze && $old_snooze['from'])
-                        $original_mbox = $old_snooze['from'];
-                    else
-                        $original_mbox = $from_mbox;
-                }
+            // Work out where the message should be woken to.
+            // If this message is already in the snoozed folder, then get the original
+            // location from the existing snooze header
+            if ($from_mbox == $this->snooze_folder)
+            {
+                if ($old_snooze && $old_snooze['from'])
+                    $original_mbox = $old_snooze['from'];
                 else
                     $original_mbox = $from_mbox;
+            }
+            else
+                $original_mbox = $from_mbox;
 
-                // Make sure never restoring to the Snoozed folder
-                if ($original_mbox == $this->snooze_folder)
-                    $original_mbox = "INBOX";
+            // Make sure never restoring to the Snoozed folder
+            if ($original_mbox == $this->snooze_folder)
+                $original_mbox = "INBOX";
 
-                // Work out new set of headers by removing the old snooze headers and 
-                // adding new header (unless unsnoozing in which case we just remove
-                // any old header).
-                $headers_str = rcmail_bounce_stream_filter::$headers;
-                $headers_str = preg_replace("/^X-Snoozed:.*(\n[ \t]+.*)*\n?/im", "", $headers_str);
-                if (substr($headers_str, -1) == "\n")
-                    $headers_str = substr($headers_str, 0, -1);
-                if ($snooze_tag)
-                    $headers_str .= "\nX-Snoozed: $snooze_tag;\n    from $original_mbox";
+            // Work out new set of headers by removing the old snooze headers and 
+            // adding new header (unless unsnoozing in which case we just remove
+            // any old header).
+            $headers_str = rcmail_bounce_stream_filter::$headers;
+            $headers_str = preg_replace("/^X-Snoozed:.*(\n[ \t]+.*)*\n?/im", "", $headers_str);
+            if (substr($headers_str, -1) == "\n")
+                $headers_str = substr($headers_str, 0, -1);
+            if ($snooze_tag)
+                $headers_str .= "\nX-Snoozed: $snooze_tag;\n    from $original_mbox";
 
-                // If headers have changed, re-write the message
-                if ($headers_str != rcmail_bounce_stream_filter::$headers)
-                {
-                    $ok = $this->snooze_message_request(); // FIXME arguments missing
+            // If headers have changed, re-write the message
+            if ($headers_str != rcmail_bounce_stream_filter::$headers)
+            {
+                $ok = $this->snooze_message_request(); // FIXME arguments missing
 
-                    if (!$ok)
-                        return false;
-                }
+                if (!$ok)
+                    return false;
+            }
 
-                // Update affected folder map
-                $folders[$to_mbox] = true;
-                $folders[$from_mbox] = true;
+            // Update affected folder map
+            $folders[$to_mbox] = true;
+            $folders[$from_mbox] = true;
 
-                // Finally, move the new message to the final place
-                if ($to_mbox != $from_mbox)
-                {
-                    if (!$storage->move_message($new_uid, $to_mbox, $from_mbox))
-                        return false;
-                }
+            // Finally, move the new message to the final place
+            if ($to_mbox != $from_mbox)
+            {
+                if (!$storage->move_message($new_uid, $to_mbox, $from_mbox))
+                    return false;
+            }
         }
 
         return true;
